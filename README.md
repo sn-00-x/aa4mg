@@ -29,7 +29,7 @@ your device may fail to boot due to permission errors!
    ([A15] Settings => Notifications => Notification read, reply & control)
 7. [A15 and LineageOS based]  Settings => Security & privacy => Privacy controls => Permissions manager => Check Android Auto is allowed in every permisssion, especcialy Call logs and Phone.
    (sometimes you can refuse permission by mistake when popup came prompt, here you cane change that)
-8.Settings => Connected Devices => Connection Preferences => Android Auto
+8. Settings => Connected Devices => Connection Preferences => Android Auto
     - About => Tap `Version` a lot => Accept PopUp to become a developer
     - Triple dot icon *(top right corner)* => Developer Settings
         - Application Mode => Developer
