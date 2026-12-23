@@ -1,2 +1,11 @@
 # Ignore JetBrains IDE folder
 .idea
+
+# Work folder of tools/update-from-pixel.sh
+tools/out/
+
+# Release zips
+*.zip
+
+# Python cache
+__pycache__/

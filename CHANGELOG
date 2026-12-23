@@ -1,3 +1,18 @@
+v0.7.0 (A16)
+
+- New Android Auto stub 1.2.554480-stub (targetSdk 36) from the Pixel 9a factory image CP1A.260505.005.A1
+- Regenerated privapp allowlist: adds CAPTURE_SECURE_VIDEO_OUTPUT, MANAGE_USERS, MODIFY_PHONE_STATE,
+  POWER_SAVER, RECEIVE_SENSITIVE_NOTIFICATIONS, TETHER_PRIVILEGED (+ SCHEDULE_EXACT_ALARM from Google's list)
+- New default-permissions file pre-granting AA runtime permissions
+- New minimal overlay (config_systemAutomotiveProjection only, minSdk 30), replaces the NikGapps one
+- Removed stale oat/odex/vdex compiled for the 2023 stub
+- customize.sh: fix group lookup, skip phenotype.db when microG has no data folder, restore SELinux contexts,
+  warn on Android versions other than A13-A16
+- New service.sh: installs the CoolWalk phenotype file at boot, once Android Auto has a data folder
+- XLauncher Unlocked 3.0.0 (SDK 36, more install source hooks)
+- New tools/ folder: rebuild the stub, allowlist and overlay from any Pixel factory image
+- Removed updateJson (upstream repository is unmaintained)
+
 v0.6.4 (A11, A12, A13, A14, A15)
 
 - Add new stub (thanks nicman23!)

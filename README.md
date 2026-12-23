@@ -1,4 +1,8 @@
-# Android Auto 4 MicroG (for A11, A12, A13, A14, A15)
+# Android Auto 4 MicroG (for A16)
+
+> **v0.7.0** ships the Android Auto stub of the **Android 16** Pixel 9a factory image (CP1A.260505.005.A1).
+> For older Android versions use [v0.6.4](https://github.com/sn-00-x/aa4mg/releases/tag/v0.6.4),
+> or rebuild the module from a Pixel factory image matching your Android version (see [tools/README.md](tools/README.md)).
 
 This is a [Magisk](https://topjohnwu.github.io/Magisk/) module that provides an AA (Android Auto) stub as system app, optionally together with [XLauncher Unlocked](https://github.com/Rikj000/Android-Auto-XLauncher-Unlocked) and stubs for Google TTS, Google Maps & Google Search.
 It is intended to be used on de-googled devices running MicroG!
@@ -80,8 +84,9 @@ which leads to them still not showing up, even if "installed as Google Play Stor
 To unlock these apps we'll use the Xposed module, included by [Android Auto - XLauncher Unlocked](https://github.com/Rikj000/Android-Auto-XLauncher-Unlocked)
 
 1. Magisk => Settings => Magisk => Check `Zygisk`
-2. Install [LSPosed (Zygisk) + Shamiko](https://lsposed.org/)
-3. LSPosed => Modules => Android Auto - XLauncher Unlocked
+2. Install [Vector](https://github.com/JingMatrix/Vector/releases) (successor of LSPosed, supports Android 8.1 to 17),
+   with a Zygisk implementation (Magisk Zygisk or [NeoZygisk](https://github.com/JingMatrix/NeoZygisk))
+3. Vector manager => Modules => Android Auto - XLauncher Unlocked
     - Check `Enable module`
     - Check `Android Auto`
 4. Reboot
@@ -95,10 +100,30 @@ then you can still access the AA settings through either of below ways:
     - Check `Set the next used launch option as default`
     - Click `Classic` or `Material3` *(Choose which you prefer)*
 
+## How it works
+
+- `system/product/priv-app/AndroidAutoStubPrebuilt`: Google-signed Android Auto stub extracted from a Pixel image.
+  Android Auto from the Play Store (Aurora) is installed as an **update** of this system app, which is why it
+  can hold privileged permissions. An update only gets the privileged permissions **requested by the stub**,
+  so the stub must come from an image matching your Android version.
+- `system/product/etc/permissions/com.google.android.projection.gearhead.xml`: privapp allowlist
+  (every permission requested by the stub + Google's allowlist for Android Auto).
+- `system/product/etc/default-permissions/default-permissions-gearhead.xml`: runtime permissions pre-granted
+  to Android Auto. Android applies default grants on first boot and after a system update (fingerprint change),
+  so you may still have to grant permissions manually right after installing the module.
+- `system/product/overlay/AndroidAutoOverlay.apk`: framework overlay setting `config_systemAutomotiveProjection`,
+  which gives Android Auto the `SYSTEM_AUTOMOTIVE_PROJECTION` role.
+- `system/product/app|priv-app/{Maps,GoogleTTS,Velvet}`: optional empty apps faking Google Maps, Speech Services and Search.
+- `data/...`: pre-patched phenotype (feature flags) files, `service.sh` installs the CoolWalk one at boot.
+
+## Update the stub for a new Android version
+
+See [tools/README.md](tools/README.md): `tools/update-from-pixel.sh <pixel-factory.zip>`.
+
 ## Build
 
 ```bash
-zip aa4mg.zip -9r *
+zip aa4mg.zip -9r * -x 'tools/*' '*.zip'
 ```
 
 ## Credits

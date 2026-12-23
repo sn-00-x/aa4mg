@@ -1,0 +1,19 @@
+# Runtime permissions pre-granted to Android Auto through default-permissions.
+# Android only grants the ones the installed AA package actually requests.
+# Base list: Pixel default-permissions (Android 12, see SolidHal/android-auto-stub),
+# plus runtime permissions added in Android 12/13.
+android.permission.ACCESS_FINE_LOCATION
+android.permission.ACCESS_COARSE_LOCATION
+android.permission.CALL_PHONE
+android.permission.READ_CALL_LOG
+android.permission.READ_CONTACTS
+android.permission.READ_PHONE_STATE
+android.permission.READ_PHONE_NUMBERS
+android.permission.RECEIVE_SMS
+android.permission.SEND_SMS
+android.permission.RECORD_AUDIO
+android.permission.READ_CALENDAR
+android.permission.BLUETOOTH_CONNECT
+android.permission.BLUETOOTH_SCAN
+android.permission.NEARBY_WIFI_DEVICES
+android.permission.POST_NOTIFICATIONS

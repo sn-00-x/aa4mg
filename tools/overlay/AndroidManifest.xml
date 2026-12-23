@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Static RRO on the framework: gives Android Auto the
+     android.app.role.SYSTEM_AUTOMOTIVE_PROJECTION role (as GoogleConfigOverlay does on Pixels). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.aa4mg.overlay.androidauto"
+    android:versionCode="36"
+    android:versionName="16">
+    <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="36" />
+    <application android:hasCode="false" />
+    <overlay
+        android:targetPackage="android"
+        android:priority="99"
+        android:isStatic="true" />
+</manifest>
