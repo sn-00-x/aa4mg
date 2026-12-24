@@ -20,22 +20,27 @@ com.google.android.projection.gearhead` shows privileged permissions with `grant
 
 1. Download a factory image of a recent Pixel running the target Android version:
    https://developers.google.com/android/images (e.g. `tegu-cp1a.260505.005.a1-factory-*.zip`)
-2. Run:
+2. Run it once per Android version you want to support:
    ```bash
    tools/update-from-pixel.sh ~/Downloads/<device>-<build>-factory-<hash>.zip
    ```
-   (`WORK=/some/dir` to choose the work folder, default `tools/out/`, ~5 GB)
+   (`WORK=/some/dir` to choose the work folder, default `tools/out/`, ~5 GB;
+   `API_LEVEL=<sdk>` to force the variant if the SDK level cannot be read from the image)
+
+The stub and its allowlist go to `variants/api<sdk>/` (`<sdk>` = `ro.product.build.version.sdk` of the image).
+At flash time `customize.sh` installs the highest variant <= device API (or the lowest one on older devices)
+and warns when there is no exact match. Delete a `variants/apiN` folder to drop support for that version.
 
 The script:
 - extracts `product.img` (sparse images are converted with `simg2img.py`), then
   `priv-app/AndroidAutoStubPrebuilt`, `etc/permissions`, `etc/default-permissions` and `overlay/`;
 - checks the stub signing lineage (`fdb00c43…` = "gearhead" key, `1ca8dcc0…` = rotated key for API ≥ 33);
-- replaces the stub in `system/product/priv-app/AndroidAutoStubPrebuilt/` (without stale `oat/`);
-- writes `system/product/etc/permissions/com.google.android.projection.gearhead.xml`
+- replaces the stub in `variants/api<sdk>/priv-app/AndroidAutoStubPrebuilt/` (without stale `oat/`);
+- writes `variants/api<sdk>/etc/permissions/com.google.android.projection.gearhead.xml`
   = permissions requested by the stub ∪ Google's privapp allowlist for Android Auto,
-  and prints any difference;
-- writes `system/product/etc/default-permissions/default-permissions-gearhead.xml`
-  (Google's block if the image has one, otherwise from `default-permissions.list`);
+  prints any difference and the permissions added since the previous variant;
+- writes `system/product/etc/default-permissions/default-permissions-gearhead.xml`, shared by all variants
+  (Google's block if the image has one, otherwise from `default-permissions.list`), only when it changes;
 - lists the overlays of the image setting `config_systemAutomotiveProjection`.
 
 ## 2. Overlay
@@ -53,9 +58,10 @@ The properties file holds `storeFile`, `storePassword`, `keyAlias`, `keyPassword
 
 ```bash
 BT=~/Library/Android/sdk/build-tools/36.0.0
-$BT/aapt2 dump badging system/product/priv-app/AndroidAutoStubPrebuilt/AndroidAutoStubPrebuilt.apk | head -2
-$BT/apksigner verify --print-certs system/product/priv-app/AndroidAutoStubPrebuilt/AndroidAutoStubPrebuilt.apk
-xmllint --noout system/product/etc/*/*.xml
+for a in variants/api*/priv-app/AndroidAutoStubPrebuilt/AndroidAutoStubPrebuilt.apk; do
+    $BT/aapt2 dump badging "$a" | head -2; $BT/apksigner verify --print-certs "$a"
+done
+xmllint --noout variants/api*/etc/permissions/*.xml system/product/etc/*/*.xml
 ```
 Bump `version`/`versionCode` in `module.prop`, update `CHANGELOG`, then build the zip (see README).
 

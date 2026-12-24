@@ -43,12 +43,29 @@ ui_print "*** Please answer using volume keys ***"
 ui_print "*** Volume UP (+)   = YES           ***"
 ui_print "*** Volume DOWN (-) = NO            ***"
 
-# The Android Auto stub shipped in this module comes from an Android 16 Pixel image
-if [ "$API" -lt 33 ] || [ "$API" -gt 36 ] ; then
-    ui_print ""
-    ui_print "!!! WARNING: this module ships an Android 16 (API 36) Android Auto stub,  !!!"
-    ui_print "!!! your device runs API $API. It may not work, see tools/README.md     !!!"
-    ui_print "!!! to rebuild the module from a matching Pixel factory image.           !!!"
+# Select the Android Auto stub (+ privapp allowlist) matching the Android version:
+# the highest variants/apiN with N <= API, or the lowest one if the device is older.
+VARIANT=""
+for V in $(ls -d "$MODPATH"/variants/api* 2>/dev/null | sed 's/.*api//' | sort -n) ; do
+    if [ -z "$VARIANT" ] || [ "$V" -le "$API" ] ; then
+        VARIANT=$V
+    fi
+done
+
+if [ -z "$VARIANT" ] ; then
+    abort "No Android Auto stub found in the module (variants/apiN missing)!"
+fi
+
+mkdir -p "$MODPATH/system/product"
+cp -R "$MODPATH/variants/api$VARIANT/." "$MODPATH/system/product/"
+rm -rf "$MODPATH/variants"
+
+ui_print ""
+ui_print "Android Auto stub for API $VARIANT selected (device: API $API)"
+if [ "$VARIANT" != "$API" ] ; then
+    ui_print "!!! WARNING: no stub built for API $API in this module,           !!!"
+    ui_print "!!! Android Auto may miss privileged permissions. See             !!!"
+    ui_print "!!! tools/README.md to add a stub from a matching Pixel image.    !!!"
 fi
 
 # Request if Fake Google Maps stub dependency should be installed

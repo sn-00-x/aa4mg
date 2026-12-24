@@ -1,3 +1,20 @@
+v0.8.0 (A16, A17)
+
+- New Android 17 Android Auto stub 1.2.566700-stub (targetSdk 37) from the Pixel 9a factory image
+  CP4A.261205.008.B2, with its privapp allowlist (11 new permissions vs A16: ACCESS_LOCAL_NETWORK,
+  BIND_APPWIDGET, GET_INTENT_SENDER_INTENT, PERSONAL_CONTEXT_*, QUERY_ADVANCED_PROTECTION_*,
+  READ_BASIC_PHONE_STATE, USE_BIOMETRIC, WIFI_ACCESS_COEX_UNSAFE_CHANNELS)
+- Stubs are now stored per Android version in variants/apiN, customize.sh installs the highest
+  variant <= device API (the lowest one on older devices) and warns when there is no exact match
+- tools/update-from-pixel.sh reads the SDK level of the image and writes variants/api<sdk>,
+  printing the permissions added since the previous variant
+- service.sh waits for the credential encrypted storage to be unlocked (it ran before the first
+  screen unlock and silently did nothing) and also replaces the ~70 bytes empty phenotype snapshot
+  Android Auto writes when it starts without one (it keeps it forever otherwise). Android Auto
+  processes are killed, not force-stopped, so it is not left in the stopped state
+- Overlay now targets SDK 37: Android 17 warns that system overlays targeting an older SDK will
+  become an install error
+
 v0.7.0 (A16)
 
 - New Android Auto stub 1.2.554480-stub (targetSdk 36) from the Pixel 9a factory image CP1A.260505.005.A1

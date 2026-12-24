@@ -2,7 +2,11 @@
 # Refresh the Android Auto stub, its privapp allowlist and its default
 # permissions from an official Pixel factory image.
 #
-# Usage: tools/update-from-pixel.sh <pixel-factory.zip | image-*.zip>
+# Usage: [API_LEVEL=<sdk>] tools/update-from-pixel.sh <pixel-factory.zip | image-*.zip>
+#
+# The stub and its privapp allowlist are written to variants/api<sdk>/, <sdk> being
+# read from the image (ro.product.build.version.sdk) unless API_LEVEL is set.
+# customize.sh installs the variant matching the device at flash time.
 #
 # Requirements: unzip, python3, Android SDK build-tools (aapt2, apksigner),
 # debugfs (e2fsprogs, for ext4 images) or fsck.erofs (erofs-utils).
@@ -13,6 +17,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 TOOLS="$ROOT/tools"
 WORK="${WORK:-$TOOLS/out}"
 PRODUCT_DST="$ROOT/system/product"
+VARIANTS="$ROOT/variants"
 
 die() { echo "error: $*" >&2; exit 1; }
 log() { echo ">>> $*"; }
@@ -66,6 +71,7 @@ if [ "$EXT4_MAGIC" = "53ef" ]; then
         "$DEBUGFS" -R "rdump /etc/$d $EX/etc" "$IMG" >/dev/null 2>&1 || true
     done
     "$DEBUGFS" -R "rdump /overlay $EX" "$IMG" >/dev/null 2>&1 || true
+    "$DEBUGFS" -R "cat /etc/build.prop" "$IMG" > "$EX/build.prop" 2>/dev/null || true
 elif [ "$EROFS_MAGIC" = "e2e1f5e0" ]; then
     [ -n "$FSCK_EROFS" ] || die "erofs image: install erofs-utils (brew install erofs-utils)"
     log "EROFS image, extracting with fsck.erofs"
@@ -75,12 +81,20 @@ elif [ "$EROFS_MAGIC" = "e2e1f5e0" ]; then
         [ -d "$WORK/product.full/etc/$d" ] && cp -R "$WORK/product.full/etc/$d" "$EX/etc/"
     done
     cp -R "$WORK/product.full/overlay" "$EX/" 2>/dev/null || true
+    cp "$WORK/product.full/etc/build.prop" "$EX/build.prop" 2>/dev/null || true
 else
     die "unknown filesystem in product.img"
 fi
 
 STUB="$EX/AndroidAutoStubPrebuilt/AndroidAutoStubPrebuilt.apk"
 [ -f "$STUB" ] || die "AndroidAutoStubPrebuilt.apk not found in product image"
+
+# --- Android version of the image ---------------------------------------------
+SDK="${API_LEVEL:-$(sed -n 's/^ro.product.build.version.sdk=//p' "$EX/build.prop" 2>/dev/null | head -1)}"
+case "$SDK" in ''|*[!0-9]*) die "could not read the SDK level of the image, set API_LEVEL=<sdk>" ;; esac
+BUILD_ID=$(sed -n 's/^ro.product.build.id=//p' "$EX/build.prop" 2>/dev/null | head -1)
+log "Image: Android SDK $SDK ${BUILD_ID:+($BUILD_ID)}"
+VARIANT_DST="$VARIANTS/api$SDK"
 
 # --- 3. inspect the stub ------------------------------------------------------
 log "Stub:"
@@ -104,13 +118,13 @@ done
 sort -u -o "$GOOGLE_PRIV" "$GOOGLE_PRIV"
 
 # --- 4. install the stub ------------------------------------------------------
-log "Installing stub into the module (stale oat/ removed)"
-rm -rf "$PRODUCT_DST/priv-app/AndroidAutoStubPrebuilt"
-mkdir -p "$PRODUCT_DST/priv-app/AndroidAutoStubPrebuilt"
-cp "$STUB" "$PRODUCT_DST/priv-app/AndroidAutoStubPrebuilt/"
+log "Installing stub into variants/api$SDK (stale oat/ removed)"
+rm -rf "$VARIANT_DST/priv-app/AndroidAutoStubPrebuilt"
+mkdir -p "$VARIANT_DST/priv-app/AndroidAutoStubPrebuilt"
+cp "$STUB" "$VARIANT_DST/priv-app/AndroidAutoStubPrebuilt/"
 
 # --- 5. privapp allowlist = stub requests + Google allowlist ------------------
-PRIVAPP_XML="$PRODUCT_DST/etc/permissions/$AA_PKG.xml"
+PRIVAPP_XML="$VARIANT_DST/etc/permissions/$AA_PKG.xml"
 mkdir -p "$(dirname "$PRIVAPP_XML")"
 sort -u "$WORK/stub-perms.txt" "$GOOGLE_PRIV" > "$WORK/allowlist.txt"
 {
@@ -129,9 +143,20 @@ MISSING=$(comm -23 "$WORK/stub-perms.txt" "$WORK/allowlist.txt")
 EXTRA=$(comm -13 "$WORK/stub-perms.txt" "$GOOGLE_PRIV")
 [ -n "$EXTRA" ] && { echo "    allowlisted by Google but not requested by the stub (kept):"; echo "$EXTRA" | sed 's/^/        /'; }
 
+# Compare with the closest older variant
+PREV=$(ls -d "$VARIANTS"/api* 2>/dev/null | sed 's/.*api//' | sort -n | awk -v sdk="$SDK" '$1 < sdk' | tail -1 || true)
+if [ -n "$PREV" ] && [ -f "$VARIANTS/api$PREV/etc/permissions/$AA_PKG.xml" ]; then
+    sed -n 's/.*permission name="\([^"]*\)".*/\1/p' "$VARIANTS/api$PREV/etc/permissions/$AA_PKG.xml" | sort -u > "$WORK/prev-allowlist.txt"
+    echo "    added since variants/api$PREV:"
+    comm -13 "$WORK/prev-allowlist.txt" "$WORK/allowlist.txt" | sed 's/^/        /'
+    REMOVED=$(comm -23 "$WORK/prev-allowlist.txt" "$WORK/allowlist.txt")
+    [ -n "$REMOVED" ] && { echo "    removed since variants/api$PREV:"; echo "$REMOVED" | sed 's/^/        /'; }
+fi
+
 # --- 6. default permissions ---------------------------------------------------
-DEFPERM_XML="$PRODUCT_DST/etc/default-permissions/default-permissions-gearhead.xml"
-mkdir -p "$(dirname "$DEFPERM_XML")"
+DEFPERM_DST="$PRODUCT_DST/etc/default-permissions/default-permissions-gearhead.xml"
+DEFPERM_XML="$WORK/default-permissions-gearhead.xml"
+mkdir -p "$(dirname "$DEFPERM_DST")"
 GOOGLE_DEFPERM=$(grep -l "package=\"$AA_PKG\"" "$EX"/etc/default-permissions/*.xml 2>/dev/null | head -1 || true)
 if [ -n "$GOOGLE_DEFPERM" ]; then
     log "Google ships default permissions for AA in $(basename "$GOOGLE_DEFPERM"), reusing them"
@@ -162,7 +187,12 @@ else
         echo '</exceptions>'
     } > "$DEFPERM_XML"
 fi
-log "Wrote $DEFPERM_XML"
+if cmp -s "$DEFPERM_XML" "$DEFPERM_DST"; then
+    log "Default permissions unchanged ($DEFPERM_DST)"
+else
+    cp "$DEFPERM_XML" "$DEFPERM_DST"
+    log "Wrote $DEFPERM_DST"
+fi
 
 # --- 7. overlay check ---------------------------------------------------------
 log "Overlays setting config_systemAutomotiveProjection in the image:"

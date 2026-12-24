@@ -1,8 +1,9 @@
-# Android Auto 4 MicroG (for A16)
+# Android Auto 4 MicroG (for A16, A17)
 
-> **v0.7.0** ships the Android Auto stub of the **Android 16** Pixel 9a factory image (CP1A.260505.005.A1).
+> **v0.8.0** ships the Android Auto stubs of the Pixel 9a factory images for **Android 16** (CP1A.260505.005.A1)
+> and **Android 17** (CP4A.261205.008.B2), the installer picks the one matching your device.
 > For older Android versions use [v0.6.4](https://github.com/sn-00-x/aa4mg/releases/tag/v0.6.4),
-> or rebuild the module from a Pixel factory image matching your Android version (see [tools/README.md](tools/README.md)).
+> or add a stub from a Pixel factory image matching your Android version (see [tools/README.md](tools/README.md)).
 
 This is a [Magisk](https://topjohnwu.github.io/Magisk/) module that provides an AA (Android Auto) stub as system app, optionally together with [XLauncher Unlocked](https://github.com/Rikj000/Android-Auto-XLauncher-Unlocked) and stubs for Google TTS, Google Maps & Google Search.
 It is intended to be used on de-googled devices running MicroG!
@@ -102,11 +103,12 @@ then you can still access the AA settings through either of below ways:
 
 ## How it works
 
-- `system/product/priv-app/AndroidAutoStubPrebuilt`: Google-signed Android Auto stub extracted from a Pixel image.
+- `variants/apiN/priv-app/AndroidAutoStubPrebuilt`: Google-signed Android Auto stub extracted from a Pixel image
+  running Android API N. At flash time, `customize.sh` copies the highest variant <= device API to `system/product/`.
   Android Auto from the Play Store (Aurora) is installed as an **update** of this system app, which is why it
   can hold privileged permissions. An update only gets the privileged permissions **requested by the stub**,
   so the stub must come from an image matching your Android version.
-- `system/product/etc/permissions/com.google.android.projection.gearhead.xml`: privapp allowlist
+- `variants/apiN/etc/permissions/com.google.android.projection.gearhead.xml`: privapp allowlist
   (every permission requested by the stub + Google's allowlist for Android Auto).
 - `system/product/etc/default-permissions/default-permissions-gearhead.xml`: runtime permissions pre-granted
   to Android Auto. Android applies default grants on first boot and after a system update (fingerprint change),
@@ -114,6 +116,9 @@ then you can still access the AA settings through either of below ways:
 - `system/product/overlay/AndroidAutoOverlay.apk`: framework overlay setting `config_systemAutomotiveProjection`,
   which gives Android Auto the `SYSTEM_AUTOMOTIVE_PROJECTION` role.
 - `system/product/app|priv-app/{Maps,GoogleTTS,Velvet}`: optional empty apps faking Google Maps, Speech Services and Search.
+  Android Auto only checks that they are installed with a recent enough version (TTS >= 210307100,
+  Google app >= 301075400) during setup. It does not use the Android TTS API at all (voice goes through
+  Google Assistant, which must be Google-signed), so replacing them with proxies to other engines would not help.
 - `data/...`: pre-patched phenotype (feature flags) files, `service.sh` installs the CoolWalk one at boot.
 
 ## Update the stub for a new Android version
